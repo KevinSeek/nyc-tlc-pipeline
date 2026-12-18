@@ -1,0 +1,16 @@
+# LATER — parked ideas
+
+Rule: anything outside `docs/CHARTER.md` lands here, one line each. **Nothing here is built before 2027-01-17.**
+Review this list only after the definition of done is met.
+
+| Date | Idea | Source (me / AI) | Why it might matter |
+| --- | --- | --- | --- |
+| 2026-12-19 | Green / FHV / HVFHV datasets | me | Broader coverage, multi-source joins |
+| 2026-12-19 | Third mart | me | More analysis surface; cut to fit 30 days |
+| 2026-12-19 | Dashboard on top of marts | me | Visual demo for non-technical reviewers |
+| 2026-12-19 | Push-based deploy via Cloudflare Tunnel | me | Instant deploys, deploy status in GitHub |
+| 2026-12-19 | Version the zone lookup (dbt snapshot / SCD2) | me | A re-published CSV silently relabels historical trips |
+| 2026-12-19 | Dependabot for GitHub Actions | me | Keeps SHA-pinned actions from going stale |
+| 2026-12-19 | Ruleset: require branches to be up to date before merging | me | Stops two green PRs merging into an untested combination |
+| 2026-12-19 | Detect a push to `main` that produced no image (compare GHCR `:main` SHA with HEAD) | me | A dropped CI event leaves the homelab silently on an old image |
+| 2026-12-19 | Opt out of Prefect telemetry (`PREFECT_SERVER_ANALYTICS_ENABLED=false`, `DO_NOT_TRACK=1`) | me | Privacy default, one env line per service |

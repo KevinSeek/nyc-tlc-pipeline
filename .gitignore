@@ -27,6 +27,10 @@ wheels/
 # dbt build output
 dbt/target/
 
+# Test and formatting
+.pytest_cache/
+.ruff_cache/
+
 # IDE
 .idea/
 .vscode/
