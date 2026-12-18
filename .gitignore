@@ -1,0 +1,32 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments + miscellaneous
+.venv
+
+# Private Folders
+/instructions/
+
+# MacOS-specific
+.DS_Store
+
+# Data and warehouse 
+/data/
+*.duckdb
+
+# Secrets: ignore the real env file, but leave room for an example file
+.env
+.env.*
+!.env.example
+
+# dbt build output
+dbt/target/
+
+# IDE
+.idea/
+.vscode/
