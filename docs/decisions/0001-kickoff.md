@@ -26,7 +26,7 @@ Bound to current major version. `>=current,<next major` via `uv add --bounds maj
 
 Default rules + `I` (imports), `B` (bugbear), `UP` (pyupgrade).
 
-### Branch Protection on Day 2
+### 5. Branch Protection on Day 2
 
 Once CI has run, so the check can be made required.
 
