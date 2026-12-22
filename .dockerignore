@@ -1,0 +1,16 @@
+# 1. Block everything
+*
+
+# 2. Unblock the 2 files that uv requires
+!pyproject.toml
+!uv.lock
+
+# 3. Re - allow the file that pyproject.toml points to by name
+!README.md
+
+# 4. Re - allow the package source
+!src/
+
+# 5. Block the junk that rule 4 let back in, at any depth
+**/__pycache__
+**/.DS_Store
