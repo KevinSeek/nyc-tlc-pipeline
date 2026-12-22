@@ -38,3 +38,14 @@ def raw_file_path(month: date, data_dir: Path | None = None) -> Path:
     data_dir = DEFAULT_DATA_DIR if data_dir is None else data_dir
 
     return data_dir.joinpath("raw", f"yellow_tripdata_{month:%Y-%m}.parquet")
+
+
+def require_env(name: str) -> str:
+    """Return a required env var, or raise if unset, empty or blank."""
+
+    value = os.getenv(name, "").strip()
+
+    if not value:
+        raise RuntimeError(f"required environment variable {name} is missing or blank")
+
+    return value
