@@ -11,9 +11,10 @@ from nyc_tlc_pipeline.config import get_db_path, require_env
 def record_smoke_check(db_path: Path, image_sha: str) -> None:
     """Add one row with the image SHA to ops.smoke_check."""
 
-    # Create the file together with the parents; Don't raise error if path exists
+    # Create the parent folders; no error if they already exist
     db_path.parent.mkdir(parents=True, exist_ok=True)
 
+    # Use context manager to connect to db
     with duckdb.connect(db_path) as con:
         # Create schema
         con.execute("CREATE SCHEMA IF NOT EXISTS ops")
@@ -27,7 +28,7 @@ def record_smoke_check(db_path: Path, image_sha: str) -> None:
             )
             """
         )
-
+        # Parameterize value for insertion
         con.execute("INSERT INTO ops.smoke_check (image_sha) VALUES (?)", [image_sha])
 
     return None

@@ -61,3 +61,24 @@ def test_smoke_flow_refuses_without_image_sha(monkeypatch, tmp_path):
     assert not db_path.exists()
 
     return None
+
+
+def test_smoke_flow_records_image_sha(monkeypatch, tmp_path):
+    """Prevents: The flow succeeding without writing the SHA to the warehouse."""
+
+    db_path = tmp_path.joinpath("new", "warehouse.duckdb")
+
+    monkeypatch.setenv("IMAGE_SHA", "sha-one")
+    monkeypatch.setenv(DB_PATH_ENV_VAR, str(db_path))
+
+    # Call the function without the Prefect server
+    smoke_flow.fn()
+
+    with duckdb.connect(db_path, read_only=True) as con:
+        rows = con.execute(
+            "SELECT image_sha FROM ops.smoke_check ORDER BY checked_at"
+        ).fetchall()
+
+    assert rows == [("sha-one",)]
+
+    return None
