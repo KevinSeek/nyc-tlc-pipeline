@@ -12,6 +12,7 @@ from nyc_tlc_pipeline.config import (
     get_db_path,
     parse_month,
     raw_file_path,
+    require_env,
 )
 
 
@@ -95,5 +96,30 @@ def test_raw_file_path_custom_dir(tmp_path):
 
     assert raw_file_path(date(2024, 12, 1), tmp_path) == expected
     assert not (tmp_path.joinpath("raw")).exists()
+
+    return None
+
+
+@pytest.mark.parametrize("raw", [None, "", " "], ids=["unset", "empty", "blank"])
+def test_require_env_missing(monkeypatch, raw):
+    """Prevents: A missing required variable being accepted as a real value."""
+
+    if raw is None:
+        monkeypatch.delenv("IMAGE_SHA", raising=False)
+    else:
+        monkeypatch.setenv("IMAGE_SHA", raw)
+
+    with pytest.raises(RuntimeError, match="IMAGE_SHA"):
+        require_env("IMAGE_SHA")
+
+    return None
+
+
+def test_require_env_strips_value(monkeypatch):
+    """Prevents: Stray whitespace ending up in the stored SHA."""
+
+    monkeypatch.setenv("IMAGE_SHA", "   abc123  ")
+
+    assert require_env("IMAGE_SHA") == "abc123"
 
     return None
