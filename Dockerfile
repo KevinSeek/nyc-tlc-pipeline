@@ -35,6 +35,9 @@ COPY --from=builder /app/.venv/ /app/.venv/
 # Put the .venv commands first, so `python` means the .venv one
 ENV PATH="/app/.venv/bin:$PATH"
 
+# Create /data owned by the app user, so a new named volume is writable.
+RUN mkdir /data && chown appservice:appservice /data
+
 # Commit SHA, passed in at build time. Kept late because it changes on every commit.
 ARG IMAGE_SHA=""
 ENV IMAGE_SHA=$IMAGE_SHA
