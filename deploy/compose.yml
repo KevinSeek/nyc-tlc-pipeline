@@ -1,0 +1,43 @@
+name: nyc-tlc
+
+services:
+  prefect-server:
+    image: prefecthq/prefect:3.9.8-python3.12
+    command: ["prefect", "server", "start"]
+    environment:
+      PREFECT_SERVER_API_HOST: "0.0.0.0"
+      PREFECT_HOME: /prefect-home
+    ports:
+      - "127.0.0.1:4200:4200"
+    volumes:
+      - prefect-data:/prefect-home
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request as u; u.urlopen('http://localhost:4200/api/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  pipeline:
+    image: ghcr.io/kevinseek/nyc-tlc-pipeline:${IMAGE_TAG:?set IMAGE_TAG to main, local or a commit SHA}
+    command: ["nyc-tlc-smoke"]
+    profiles: ["jobs"]
+    environment:
+      PREFECT_API_URL: http://prefect-server:4200/api
+      NYC_TLC_DB_PATH: /data/warehouse.duckdb
+    volumes:
+      - pipeline-data:/data
+    depends_on:
+      prefect-server:
+        condition: service_healthy
+
+volumes:
+  prefect-data:
+  pipeline-data:
