@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the nyc-tlc deploy every 15 minutes
+
+[Timer]
+OnCalendar=*:0/15
+# If labby was off at a scheduled time, run once when it's back
+Persistent=true
+
+[Install]
+# The target that starts all timers at boot
+WantedBy=timers.target
