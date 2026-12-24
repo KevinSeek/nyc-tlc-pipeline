@@ -6,7 +6,7 @@ keeps Prefect running, and smoke-tests any image that hasn't passed yet.
 **Needs:** Linux amd64, Docker with Compose, git, and a `deployer` user in the
 `docker` group.
 
-# One-time install
+## One-time install
 
 ```bash
 # 1. Create the folder, owned by deployer
@@ -20,7 +20,7 @@ sudo -u deployer git clone https://github.com/KevinSeek/nyc-tlc-pipeline.git /sr
 echo "IMAGE_TAG=main" | sudo -u deployer tee /srv/nyc-tlc-pipeline/deploy/.env
 
 # 4. Copy both unit files to systemd's folder
-cp cp /srv/nyc-tlc-pipeline/deploy/nyc-tlc-deploy.service /srv/nyc-tlc-pipeline/deploy/nyc-tlc-deploy.timer /etc/systemd/system/
+sudo cp /srv/nyc-tlc-pipeline/deploy/nyc-tlc-deploy.service /srv/nyc-tlc-pipeline/deploy/nyc-tlc-deploy.timer /etc/systemd/system/
 
 # 5. Make systemd read them, then check them (no output = no problems)
 sudo systemctl daemon-reload
@@ -28,10 +28,10 @@ systemd-analyze verify /etc/systemd/system/nyc-tlc-deploy.*
 
 # 6. Run once by hand and read the log
 sudo systemctl start nyc-tlc-deploy.service
-journalctl -u nyc-tlc-deploy.service -n 50 --no-pager
+sudo journalctl -u nyc-tlc-deploy.service -n 50 --no-pager
 
 # 7. Turn on the schedule.
-sudo systemctl enable --now start nyc-tlc-deploy.timer
+sudo systemctl enable --now nyc-tlc-deploy.timer
 ```
 
 ## Check it's working
@@ -54,7 +54,7 @@ The timer updates the **image only**, not the files in this folder.
 
 ```bash
 # Get the latest repo files, as deployer
-## Make git stop if someone edited files on the server, isntead of creating a merge there.
+## Make git stop if someone edited files on the server, instead of creating a merge there.
 sudo -u deployer git -C /srv/nyc-tlc-pipeline pull --ff-only
 
 # Only if a unit file changed.
