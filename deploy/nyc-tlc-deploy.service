@@ -1,0 +1,14 @@
+[Unit]
+Description=Pull and deploy the nyc-tlc-pipeline image
+# Docker must be running. Requires = needs it, After = wait for it
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+# The type for a script that runs once and exits, not a long-running server
+Type=oneshot
+User=deployer
+# Full path to the script,
+ExecStart=/srv/nyc-tlc-pipeline/deploy/deploy.sh
+TimeoutStartSec=600
