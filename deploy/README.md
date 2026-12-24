@@ -54,7 +54,7 @@ The timer updates the **image only**, not the files in this folder.
 
 ```bash
 # Get the latest repo files, as deployer
-## Make git stop if someone edited files on the server, instead of creating a merge there.
+## --ff-only: stop if the server has commits that GitHub doesn't
 sudo -u deployer git -C /srv/nyc-tlc-pipeline pull --ff-only
 
 # Only if a unit file changed.
