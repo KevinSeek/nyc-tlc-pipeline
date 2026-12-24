@@ -34,3 +34,6 @@ dbt/target/
 # IDE
 .idea/
 .vscode/
+
+# Deploy state: last image that passed smoke
+/deploy/.last-smoke-ok
