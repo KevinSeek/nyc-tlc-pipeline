@@ -15,3 +15,4 @@ Review this list only after the definition of done is met.
 | 2026-12-19 | Detect a push to `main` that produced no image (compare GHCR `:main` SHA with HEAD)       | me               | A dropped CI event leaves the homelab silently on an old image                          |
 | 2026-12-19 | Opt out of Prefect telemetry (`PREFECT_SERVER_ANALYTICS_ENABLED=false`, `DO_NOT_TRACK=1`) | me               | Privacy default, one env line per service                                               |
 | 2026-12-23 | Test an image before tagging it `main`                                                    | me               | A broken image gets the `main` tag, and the homelab pulls it before anything has run it |
+| 2026-12-26 | Alert by email or Telegram bot when a file has unknown columns                              | me               | The load log records them, but someone has to look                                      |
