@@ -18,7 +18,7 @@ def download(
     transport: httpx.BaseTransport | None = None,
 ) -> str:
     """
-    Download a month's file, replacing any existing copy only if the donwload succeeds.
+    Download a month's file, replacing any existing copy only if the download succeeds.
     Return its SHA-256.
     """
 
