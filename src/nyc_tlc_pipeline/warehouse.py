@@ -1,4 +1,4 @@
-"""Create the raw and ops tables in the DuckDB warehouse, loads the data and log it."""
+"""Create the warehouse tables, then load and log one month of trips at a time."""
 
 from collections.abc import Collection
 from datetime import date
@@ -68,6 +68,22 @@ def select_list(file_columns: Collection[str]) -> str:
     return ", ".join(parts)
 
 
+def find_column_problems(file_columns: dict[str, str]) -> list[str]:
+    """Return one message per missing or retyped trip column. Empty means valid."""
+    problems = []
+
+    for name, expected in TRIP_COLUMNS.items():
+        actual = file_columns.get(name)
+
+        if actual is None:
+            if name not in OPTIONAL_COLUMNS:
+                problems.append(f"{name} is missing")
+        elif actual != expected:
+            problems.append(f"{name} is {actual}, expected {expected}")
+
+    return problems
+
+
 def is_unchanged(con: duckdb.DuckDBPyConnection, month: date, sha256: str) -> bool:
     """Return True if this exact file is the month's last load and its rows are intact."""
     last_load = con.execute(
@@ -98,17 +114,18 @@ def write_log(
     status: str,
     row_count: int | None = None,
     extra_columns: list[str] | None = None,
+    detail: str | None = None,
 ) -> None:
     """Add one row to the load log."""
     con.execute(
         f"""
         INSERT INTO {LOAD_LOG_TABLE} (
             file_name, month, loaded_at, row_count,
-            file_sha256, status, extra_columns
+            file_sha256, status, extra_columns, detail
         )
-        VALUES (?, ?, now(), ?, ?, ?, ?)
+        VALUES (?, ?, now(), ?, ?, ?, ?, ?)
         """,
-        [file_name, month, row_count, sha256, status, extra_columns],
+        [file_name, month, row_count, sha256, status, extra_columns, detail],
     )
 
     return None
