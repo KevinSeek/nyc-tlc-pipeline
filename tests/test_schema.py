@@ -1,8 +1,13 @@
 """Tests for the column definitions in schema.py"""
 
-import duckdb
+from datetime import date
 
+import duckdb
+import pytest
+
+from nyc_tlc_pipeline.config import raw_file_path
 from nyc_tlc_pipeline.schema import OPTIONAL_COLUMNS, TRIP_COLUMNS
+from tests.make_fixtures import FIXTURE_DIR
 
 
 def test_optional_columns_exists_in_trip_columns():
@@ -25,5 +30,30 @@ def test_trip_types_match_what_duckdb_reports():
 
     reported = {row[0]: row[1] for row in rows}
     assert reported == TRIP_COLUMNS
+
+    return None
+
+
+@pytest.mark.parametrize(
+    "month, absent",
+    [(date(2024, 1, 1), OPTIONAL_COLUMNS), (date(2026, 6, 1), frozenset())],
+    ids=["2024-01", "2026-06"],
+)
+def test_real_files_match_schema(month, absent):
+    """Prevents: schema.py disagreeing with TLC's real column names or types."""
+
+    path = raw_file_path(month, FIXTURE_DIR)
+    expected = {
+        name: dtype for name, dtype in TRIP_COLUMNS.items() if name not in absent
+    }
+
+    with duckdb.connect() as con:
+        rows = con.execute(
+            "DESCRIBE SELECT * FROM read_parquet(?)", [str(path)]
+        ).fetchall()
+
+    reported = {row[0]: row[1] for row in rows}
+
+    assert reported == expected
 
     return None

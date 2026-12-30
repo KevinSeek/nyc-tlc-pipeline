@@ -31,16 +31,31 @@ OPTIONAL_COLUMNS: frozenset[str] = frozenset({"cbd_congestion_fee", "request_sou
 # Added by the pipeline, not by TLC
 METADATA_COLUMNS: dict[str, str] = {
     "_month": "DATE",  # month of the file, not of the pickup
-    "_loaded_at": "TIMESTAMPTZ",
+    "_loaded_at": "TIMESTAMP WITH TIME ZONE",
     "_file_sha256": "VARCHAR",
 }
 
 # One row per load attempt
 LOAD_LOG_COLUMNS: dict[str, str] = {
-    "month": "DATE",
-    "loaded_at": "TIMESTAMPTZ",
-    "row_count": "BIGINT",
+    "file_name": "VARCHAR",
+    "month": "DATE",  # NULL for the zone lookup, which has no month
+    "loaded_at": "TIMESTAMP WITH TIME ZONE",
+    "row_count": "BIGINT",  # rows loaded by this attempt; NULL if none were
     "file_sha256": "VARCHAR",
-    "status": "VARCHAR",
+    "status": "VARCHAR",  # one of the `STATUS_` values below
+    "detail": "VARCHAR",  # why a file was quarantined
     "extra_columns": "VARCHAR[]",  # A list of text; unknown column names found in file.
 }
+
+
+# Known for every attempt, whatever its status
+# Can't be changed by accident at runtime
+LOAD_LOG_NOT_NULL: frozenset[str] = frozenset(
+    {"file_name", "loaded_at", "file_sha256", "status"}
+)
+
+
+# The only values allowed in the load log's status column
+STATUS_LOADED = "loaded"
+STATUS_SKIPPED = "skipped"  # same hash as the last loaded file
+STATUS_QUARANTINED = "quarantined"
