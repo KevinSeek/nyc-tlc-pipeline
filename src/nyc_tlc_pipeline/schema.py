@@ -35,7 +35,7 @@ METADATA_COLUMNS: dict[str, str] = {
     "_file_sha256": "VARCHAR",
 }
 
-# One row per load attempt
+# One row per completed attempt: loaded, skipped or quarantined. A crash leaves no row.
 LOAD_LOG_COLUMNS: dict[str, str] = {
     "file_name": "VARCHAR",
     "month": "DATE",  # NULL for the zone lookup, which has no month
