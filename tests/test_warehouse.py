@@ -28,7 +28,7 @@ def write_changed_fixture(month, data_dir, columns):
     """Write a copy of a month's fixture to data_dir, with different columns."""
     source = raw_file_path(month, FIXTURE_DIR)
     target = raw_file_path(month, data_dir)
-    target.parent.mkdir(parents=True)
+    target.parent.mkdir(parents=True, exist_ok=True)
 
     with duckdb.connect() as con:
         con.sql(
@@ -282,5 +282,82 @@ def test_force_fills_a_newly_added_column(tmp_path):
         ).fetchall()
 
     assert rows == [(100, 100)]
+
+    return None
+
+
+@pytest.mark.parametrize(
+    "columns, detail",
+    [
+        ("* EXCLUDE (fare_amount)", "fare_amount is missing"),
+        (
+            "* REPLACE (fare_amount::INTEGER as fare_amount)",
+            "fare_amount is INTEGER, expected DOUBLE",
+        ),
+        (
+            "* REPLACE (cbd_congestion_fee::INTEGER AS cbd_congestion_fee)",
+            "cbd_congestion_fee is INTEGER, expected DOUBLE",
+        ),
+    ],
+    ids=["missing", "retyped", "optional-retyped"],
+)
+def test_bad_file_is_quarantined_and_old_rows_stay(tmp_path, columns, detail):
+    """Prevents: A bad file replacing a month's good trips, or failing unlogged."""
+
+    db_path = tmp_path.joinpath("warehouse.duckdb")
+    load_month(JUN_2026, db_path, "good-hash", FIXTURE_DIR)
+
+    write_changed_fixture(JUN_2026, tmp_path, columns)
+    status = load_month(JUN_2026, db_path, "bad-hash", tmp_path)
+
+    with duckdb.connect(db_path, read_only=True) as con:
+        trips = con.execute(
+            "SELECT _file_sha256, count(*) FROM raw.yellow_trips GROUP BY _file_sha256"
+        ).fetchall()
+
+        log = con.execute(
+            "SELECT status, row_count, detail FROM ops.load_log ORDER BY loaded_at"
+        ).fetchall()
+
+    assert status == "quarantined"
+    assert trips == [("good-hash", 100)]
+    assert log == [("loaded", 100, None), ("quarantined", None, detail)]
+
+    # Moved, not copied
+    assert not raw_file_path(JUN_2026, tmp_path).exists()
+    quarantined = tmp_path.joinpath("quarantine").iterdir()
+    assert [path.name for path in quarantined] == [
+        "yellow_tripdata_2026-06_bad-hash.parquet"
+    ]
+
+    return None
+
+
+def test_quarantine_keeps_one_copy_per_bad_file(tmp_path):
+    """Prevents: A second bad version erasing the first, or repeats piling up."""
+
+    db_path = tmp_path.joinpath("warehouse.duckdb")
+
+    # The same bad file arrives twice, then a different bad file for the same month.
+    for sha256 in ["bad-one", "bad-one", "bad-two"]:
+        write_changed_fixture(JUN_2026, tmp_path, "* EXCLUDE (fare_amount)")
+        load_month(JUN_2026, db_path, sha256, tmp_path)
+
+    with duckdb.connect(db_path, read_only=True) as con:
+        log = con.execute(
+            "SELECT file_sha256, status FROM ops.load_log ORDER BY loaded_at"
+        ).fetchall()
+
+    quarantined = tmp_path.joinpath("quarantine").iterdir()
+    assert sorted(path.name for path in quarantined) == [
+        "yellow_tripdata_2026-06_bad-one.parquet",
+        "yellow_tripdata_2026-06_bad-two.parquet",
+    ]
+
+    assert log == [
+        ("bad-one", "quarantined"),
+        ("bad-one", "quarantined"),
+        ("bad-two", "quarantined"),
+    ]
 
     return None

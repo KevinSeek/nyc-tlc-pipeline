@@ -1,4 +1,4 @@
-"""Create the raw and ops tables in the DuckDB warehouse, loads the data and log it."""
+"""Create the warehouse tables, then load and log one month of trips at a time."""
 
 from collections.abc import Collection
 from datetime import date
@@ -6,13 +6,14 @@ from pathlib import Path
 
 import duckdb
 
-from nyc_tlc_pipeline.config import raw_file_path
+from nyc_tlc_pipeline.config import quarantine_file_path, raw_file_path
 from nyc_tlc_pipeline.schema import (
     LOAD_LOG_COLUMNS,
     LOAD_LOG_NOT_NULL,
     METADATA_COLUMNS,
     OPTIONAL_COLUMNS,
     STATUS_LOADED,
+    STATUS_QUARANTINED,
     STATUS_SKIPPED,
     TRIP_COLUMNS,
 )
@@ -68,6 +69,22 @@ def select_list(file_columns: Collection[str]) -> str:
     return ", ".join(parts)
 
 
+def find_column_problems(file_columns: dict[str, str]) -> list[str]:
+    """Return one message per missing or retyped trip column. Empty means valid."""
+    problems = []
+
+    for name, expected in TRIP_COLUMNS.items():
+        actual = file_columns.get(name)
+
+        if actual is None:
+            if name not in OPTIONAL_COLUMNS:
+                problems.append(f"{name} is missing")
+        elif actual != expected:
+            problems.append(f"{name} is {actual}, expected {expected}")
+
+    return problems
+
+
 def is_unchanged(con: duckdb.DuckDBPyConnection, month: date, sha256: str) -> bool:
     """Return True if this exact file is the month's last load and its rows are intact."""
     last_load = con.execute(
@@ -98,17 +115,18 @@ def write_log(
     status: str,
     row_count: int | None = None,
     extra_columns: list[str] | None = None,
+    detail: str | None = None,
 ) -> None:
     """Add one row to the load log."""
     con.execute(
         f"""
         INSERT INTO {LOAD_LOG_TABLE} (
             file_name, month, loaded_at, row_count,
-            file_sha256, status, extra_columns
+            file_sha256, status, extra_columns, detail
         )
-        VALUES (?, ?, now(), ?, ?, ?, ?)
+        VALUES (?, ?, now(), ?, ?, ?, ?, ?)
         """,
-        [file_name, month, row_count, sha256, status, extra_columns],
+        [file_name, month, row_count, sha256, status, extra_columns, detail],
     )
 
     return None
@@ -124,6 +142,7 @@ def load_month(
     """
     Replace one month's trips with its file's rows and log it. Return the status.
     Skip a file that is already loaded, unless force is True.
+    Move a file with missing or retyped columns to quarantine, and load none of it.
     """
     path = raw_file_path(month, data_dir)
     source = str(path)
@@ -131,6 +150,7 @@ def load_month(
     ensure_tables(db_path)
 
     with duckdb.connect(db_path) as con:
+        # Exit 1: Same file as the last load; logged as skipped
         if not force and is_unchanged(con, month, sha256):
             write_log(con, path.name, month, sha256, STATUS_SKIPPED)
             return STATUS_SKIPPED
@@ -138,9 +158,29 @@ def load_month(
         described = con.execute(
             "DESCRIBE SELECT * FROM read_parquet(?)", [source]
         ).fetchall()
-        file_columns = [row[0] for row in described]
+        file_columns = {row[0]: row[1] for row in described}
         extra_columns = [name for name in file_columns if name not in TRIP_COLUMNS]
 
+        # Exit 2: File has problems; quarantined and logged, trips unchanged
+        problems = find_column_problems(file_columns)
+        if problems:
+            # Move first: a "quarantined" log row then always has a file behind it
+            quarantine_path = quarantine_file_path(path, sha256)
+            quarantine_path.parent.mkdir(parents=True, exist_ok=True)
+            path.replace(quarantine_path)
+
+            write_log(
+                con,
+                path.name,
+                month,
+                sha256,
+                STATUS_QUARANTINED,
+                extra_columns=extra_columns,
+                detail="; ".join(problems),
+            )
+            return STATUS_QUARANTINED
+
+        # Exit 3: File is valid; replace the month's trips
         # An error before commit() closes the connection, which undoes all three steps
         con.begin()
 

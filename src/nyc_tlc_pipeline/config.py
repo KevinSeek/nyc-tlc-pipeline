@@ -40,6 +40,13 @@ def raw_file_path(month: date, data_dir: Path | None = None) -> Path:
     return data_dir.joinpath("raw", f"yellow_tripdata_{month:%Y-%m}.parquet")
 
 
+def quarantine_file_path(raw_path: Path, sha256: str) -> Path:
+    """Return where a rejected raw file is moved to. No disk access."""
+    quarantine_dir = raw_path.parent.with_name("quarantine")
+
+    return quarantine_dir.joinpath(f"{raw_path.stem}_{sha256[:8]}{raw_path.suffix}")
+
+
 def require_env(name: str) -> str:
     """Return a required env var, or raise if unset, empty or blank."""
 
