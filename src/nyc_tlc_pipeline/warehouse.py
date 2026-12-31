@@ -6,13 +6,14 @@ from pathlib import Path
 
 import duckdb
 
-from nyc_tlc_pipeline.config import raw_file_path
+from nyc_tlc_pipeline.config import quarantine_file_path, raw_file_path
 from nyc_tlc_pipeline.schema import (
     LOAD_LOG_COLUMNS,
     LOAD_LOG_NOT_NULL,
     METADATA_COLUMNS,
     OPTIONAL_COLUMNS,
     STATUS_LOADED,
+    STATUS_QUARANTINED,
     STATUS_SKIPPED,
     TRIP_COLUMNS,
 )
@@ -141,6 +142,7 @@ def load_month(
     """
     Replace one month's trips with its file's rows and log it. Return the status.
     Skip a file that is already loaded, unless force is True.
+    Move a file with missing or retyped columns to quarantine, and load none of it.
     """
     path = raw_file_path(month, data_dir)
     source = str(path)
@@ -148,6 +150,7 @@ def load_month(
     ensure_tables(db_path)
 
     with duckdb.connect(db_path) as con:
+        # Exit 1: Same file as the last load; logged as skipped
         if not force and is_unchanged(con, month, sha256):
             write_log(con, path.name, month, sha256, STATUS_SKIPPED)
             return STATUS_SKIPPED
@@ -155,9 +158,29 @@ def load_month(
         described = con.execute(
             "DESCRIBE SELECT * FROM read_parquet(?)", [source]
         ).fetchall()
-        file_columns = [row[0] for row in described]
+        file_columns = {row[0]: row[1] for row in described}
         extra_columns = [name for name in file_columns if name not in TRIP_COLUMNS]
 
+        # Exit 2: File has problems; quarantined and logged, trips unchanged
+        problems = find_column_problems(file_columns)
+        if problems:
+            # Move first: a "quarantined" log row then always has a file behind it
+            quarantine_path = quarantine_file_path(path, sha256)
+            quarantine_path.parent.mkdir(parents=True, exist_ok=True)
+            path.replace(quarantine_path)
+
+            write_log(
+                con,
+                path.name,
+                month,
+                sha256,
+                STATUS_QUARANTINED,
+                extra_columns=extra_columns,
+                detail="; ".join(problems),
+            )
+            return STATUS_QUARANTINED
+
+        # Exit 3: File is valid; replace the month's trips
         # An error before commit() closes the connection, which undoes all three steps
         con.begin()
 
