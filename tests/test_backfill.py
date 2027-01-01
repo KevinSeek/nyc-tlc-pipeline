@@ -126,7 +126,7 @@ def test_backfill_stops_if_the_warehouse_is_broken(tmp_path):
 
     requested = []
 
-    # A floder where the database file should be, so DuckDB can't open it
+    # A folder where the database file should be, so DuckDB can't open it
     db_path = tmp_path.joinpath("warehouse.duckdb")
     db_path.mkdir()
 
