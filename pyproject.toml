@@ -15,6 +15,7 @@ dependencies = [
 
 [project.scripts]
 nyc-tlc-smoke = "nyc_tlc_pipeline.smoke:main"
+nyc-tlc-backfill = "nyc_tlc_pipeline.backfill:main"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]

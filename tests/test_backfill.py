@@ -6,7 +6,9 @@ import duckdb
 import httpx
 import pytest
 
-from nyc_tlc_pipeline.backfill import backfill_months, month_range
+from nyc_tlc_pipeline import backfill
+from nyc_tlc_pipeline.backfill import backfill_months, main, month_range
+from nyc_tlc_pipeline.config import DB_PATH_ENV_VAR
 from tests.make_fixtures import FIXTURE_DIR
 from tests.test_warehouse import (
     JAN_2024,
@@ -134,5 +136,71 @@ def test_backfill_stops_if_the_warehouse_is_broken(tmp_path):
         )
 
     assert requested == ["yellow_tripdata_2024-01.parquet"]
+
+    return None
+
+
+@pytest.mark.parametrize(
+    "statuses, exit_code",
+    [
+        (["loaded", "skipped"], 0),
+        (["loaded", "failed"], 1),
+        (["quarantined", "loaded"], 1),
+    ],
+    ids=["all-good", "failed", "quarantined"],
+)
+def test_main_exit_code(monkeypatch, statuses, exit_code):
+    """Prevents: A run with a failed or quarantined month reporting success."""
+
+    results = dict(zip([JAN_2024, FEB_2024], statuses, strict=True))
+
+    # Swap the real backfill for a fake: no download, no warehouse
+    monkeypatch.setattr(backfill, "backfill_months", lambda months, db_paths: results)
+
+    assert main(["--start", "2024-01", "--end", "2024-02"]) == exit_code
+
+    return None
+
+
+def test_main_passes_the_months_and_the_db_path(monkeypatch, tmp_path):
+    """Prevents: Loading the wrong months, or loading into the wrong warehouse."""
+
+    calls = []
+
+    def fake_backfill(months, db_path):
+        calls.append((months, db_path))
+        return {}
+
+    db_path = tmp_path.joinpath("custom.duckdb")
+    monkeypatch.setenv(DB_PATH_ENV_VAR, str(db_path))
+    monkeypatch.setattr(backfill, "backfill_months", fake_backfill)
+
+    main(["--start", "2024-01", "--end", "2024-02"])
+
+    assert calls == [([JAN_2024, FEB_2024], db_path)]
+
+    return None
+
+
+@pytest.mark.parametrize(
+    "start, end, message",
+    [
+        ("2024-13", "2024-03", "month must be 01-12, got '2024-13'"),
+        ("2024-03", "2024-02", "start 2024-03 is after end 2024-02"),
+    ],
+    ids=["malformed", "reversed"],
+)
+def test_main_rejects_bad_arguments(monkeypatch, capsys, start, end, message):
+    """Prevents: Bad arguments starting a download, or failing without the reason."""
+
+    calls = []
+    monkeypatch.setattr(backfill, "backfill_months", lambda *args: calls.append(args))
+
+    with pytest.raises(SystemExit) as exc_info:
+        main(["--start", start, "--end", end])
+
+    assert exc_info.value.code == 2
+    assert message in capsys.readouterr().err
+    assert calls == []
 
     return None
